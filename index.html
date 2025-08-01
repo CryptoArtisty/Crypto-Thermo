@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Crypto Thermometers Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background-color: #ffffff;
+            min-height: 100vh;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        body.night-mode {
+            background-color: #1a1a2e;
+            color: #ffffff;
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            color: #333333;
+        }
+        
+        body.night-mode .glass-card {
+            background: rgba(30, 30, 60, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+        
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+        }
+        
+        body.night-mode .glass-card:hover {
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+        }
+        
+        .crypto-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 24px;
+        }
+        
+        @media (max-width: 640px) {
+            .crypto-grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+        }
+        
+        .thermometer {
+            width: 40px;
+            height: 280px;
+            background: linear-gradient(to top, #ff6b6b, #ffd93d, #6bcf7f);
+            border-radius: 20px;
+            position: relative;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+            border: 2px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        body.night-mode .thermometer {
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .volume-thermometer {
+            width: 40px;
+            height: 280px;
+            background: linear-gradient(to top, #e3f2fd, #bbdefb, #90caf9, #64b5f6, #42a5f5, #2196f3, #1976d2);
+            border-radius: 20px;
+            position: relative;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+            border: 2px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        body.night-mode .volume-thermometer {
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .mercury {
+            width: 100%;
+            background: linear-gradient(to top, #4f46e5, #7c3aed);
+            border-radius: 20px;
+            position: absolute;
+            bottom: 0;
+            transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 -5px 15px rgba(79, 70, 229, 0.3);
+        }
+        
+        .volume-mercury {
+            width: 100%;
+            background: linear-gradient(to top, #8e2de2, #4a00e0);
+            border-radius: 20px;
+            position: absolute;
+            bottom: 0;
+            transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 -5px 15px rgba(142, 45, 226, 0.3);
+        }
+        
+        .thermometer-markers {
+            position: absolute;
+            right: -10px;
+            top: 0;
+            height: 100%;
+            width: 80px;
+        }
+        
+        .thermometer-line {
+            position: absolute;
+            right: 0;
+            width: 12px;
+            height: 2px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 2px;
+        }
+        
+        body.night-mode .thermometer-line {
+            background: rgba(255, 255, 255, 0.8);
+        }
+        
+        .thermometer-label {
+            position: absolute;
+            right: 16px;
+            font-size: 11px;
+            color: rgba(0, 0, 0, 0.8);
+            font-weight: 500;
+            white-space: nowrap;
+            transform: translateY(-50%);
+        }
+        
+        body.night-mode .thermometer-label {
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        .price-up {
+            color: #10b981;
+        }
+        
+        .price-down {
+            color: #ef4444;
+        }
+        
+        .speed-indicator {
+            padding: 8px 16px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 14px;
+            text-align: center;
+            margin: 8px 0;
+            background-color: rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        body.night-mode .speed-indicator {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .speed-fast-up {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.15));
+            color: #10b981;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+        }
+        
+        .speed-medium-up {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(217, 119, 6, 0.15));
+            color: #f59e0b;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.2);
+        }
+        
+        .speed-slow {
+            background: linear-gradient(135deg, rgba(107, 114, 128, 0.15), rgba(75, 85, 99, 0.15));
+            color: #6b7280;
+        }
+        
+        body.night-mode .speed-slow {
+            color: #9ca3af;
+        }
+        
+        .speed-medium-down {
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.15), rgba(234, 88, 12, 0.15));
+            color: #f97316;
+            box-shadow: 0 0 15px rgba(249, 115, 22, 0.2);
+        }
+        
+        .speed-fast-down {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(220, 38, 38, 0.15));
+            color: #ef4444;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+        }
+        
+        .ranking-card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            border-radius: 16px;
+            transition: all 0.3s ease;
+            color: #333333;
+        }
+        
+        body.night-mode .ranking-card {
+            background: rgba(30, 30, 60, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+        
+        .ranking-card:hover {
+            background: rgba(255, 255, 255, 0.95);
+            transform: translateY(-2px);
+        }
+        
+        body.night-mode .ranking-card:hover {
+            background: rgba(40, 40, 80, 0.95);
+        }
+        
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            }
+        }
+        
+        .crypto-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        
+        .thermometer-container-wrapper {
+            display: flex;
+            gap: 32px;
+            justify-content: center;
+            align-items: end;
+            margin: 24px 0;
+        }
+        
+        @media (max-width: 480px) {
+            .thermometer-container-wrapper {
+                gap: 20px;
+            }
+            
+            .thermometer {
+                width: 32px;
+                height: 220px;
+            }
+            
+            .volume-thermometer {
+                width: 32px;
+                height: 220px;
+            }
+        }
+        
+        .theme-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            border: none;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+        
+        .theme-toggle:hover {
+            transform: scale(1.1);
+        }
+        
+        body.night-mode .theme-toggle {
+            background: linear-gradient(135deg, #f59e0b, #f97316);
+        }
+        
+        .header-text {
+            color: #333333;
+        }
+        
+        body.night-mode .header-text {
+            color: #ffffff;
+        }
+        
+        .subheader-text {
+            color: #666666;
+        }
+        
+        body.night-mode .subheader-text {
+            color: #cccccc;
+        }
+        
+        .ranking-header {
+            color: #333333;
+        }
+        
+        body.night-mode .ranking-header {
+            color: #ffffff;
+        }
+        
+        .ranking-item {
+            color: #444444;
+        }
+        
+        body.night-mode .ranking-item {
+            color: #dddddd;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+    <button class="theme-toggle" id="themeToggle">
+        <i class="fas fa-moon" id="themeIcon"></i>
+    </button>
+    
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-6xl font-bold header-text mb-4">
+                <i class="fas fa-thermometer-half mr-4 text-purple-500"></i>
+                Crypto Thermometers
+            </h1>
+            <p class="text-xl subheader-text font-light">Real-time cryptocurrency price tracking with visual thermometer displays</p>
+            <div class="flex justify-center items-center mt-4">
+                <div class="pulse-dot mr-2"></div>
+                <span id="last-updated" class="subheader-text font-medium"></span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+            <!-- Main Thermometers Section -->
+            <div class="xl:col-span-3">
+                <div id="crypto-container" class="crypto-grid"></div>
+            </div>
+
+            <!-- Rankings Sidebar -->
+            <div class="xl:col-span-1 space-y-6">
+                <div class="ranking-card p-6">
+                    <h3 class="text-xl font-bold ranking-header mb-4 flex items-center">
+                        <i class="fas fa-arrow-up text-green-500 mr-2"></i>
+                        Fastest Rising
+                    </h3>
+                    <ul id="fastest-up" class="space-y-3"></ul>
+                </div>
+
+                <div class="ranking-card p-6">
+                    <h3 class="text-xl font-bold ranking-header mb-4 flex items-center">
+                        <i class="fas fa-arrow-down text-red-500 mr-2"></i>
+                        Fastest Falling
+                    </h3>
+                    <ul id="fastest-down" class="space-y-3"></ul>
+                </div>
+
+                <div class="ranking-card p-6">
+                    <h3 class="text-xl font-bold ranking-header mb-4 flex items-center">
+                        <i class="fas fa-chart-bar text-purple-500 mr-2"></i>
+                        Highest Volume
+                    </h3>
+                    <ul id="highest-volume" class="space-y-3"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // List of cryptocurrencies to track (symbols as used in CoinGecko API)
+        const cryptocurrencies = [
+            { id: 'bitcoin', symbol: 'btc', name: 'Bitcoin' },
+            { id: 'ethereum', symbol: 'eth', name: 'Ethereum' },
+            { id: 'solana', symbol: 'sol', name: 'Solana' },
+            { id: 'binancecoin', symbol: 'bnb', name: 'Binance Coin' },
+            { id: 'uniswap', symbol: 'uni', name: 'Uniswap' },
+            { id: 'ripple', symbol: 'xrp', name: 'XRP' },
+            { id: 'cardano', symbol: 'ada', name: 'Cardano' },
+            { id: 'dogecoin', symbol: 'doge', name: 'Dogecoin' },
+            { id: 'polkadot', symbol: 'dot', name: 'Polkadot' },
+            { id: 'litecoin', symbol: 'ltc', name: 'Litecoin' },
+            { id: 'chainlink', symbol: 'link', name: 'Chainlink' },
+            { id: 'stellar', symbol: 'xlm', name: 'Stellar' }
+        ];
+
+        // Store crypto data
+        let cryptoData = {};
+        // Store previous positions for speed calculation
+        let previousPositions = {};
+        // Store speed history for each crypto
+        let speedHistory = {};
+        // Store max volume for reference
+        let maxVolume = 0;
+        
+        // Initialize the dashboard
+        async function initDashboard() {
+            try {
+                // Fetch data from CoinGecko
+                const response = await axios.get(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${cryptocurrencies.map(c => c.id).join(',')}&price_change_percentage=24h`);
+                
+                // Process the data
+                response.data.forEach(crypto => {
+                    const symbol = crypto.symbol.toLowerCase();
+                    const dailyRange = crypto.high_24h - crypto.low_24h;
+                    const positionFromLow = crypto.current_price - crypto.low_24h;
+                    const dailySpeed = positionFromLow / dailyRange * 100; // Percentage of daily range achieved
+                    
+                    // Initialize speed history
+                    speedHistory[symbol] = {
+                        timestamps: [new Date()],
+                        speeds: [dailySpeed],
+                        currentSpeed: 0 // Will be calculated after we have at least 2 data points
+                    };
+                    
+                    cryptoData[symbol] = {
+                        name: crypto.name,
+                        currentPrice: crypto.current_price,
+                        high24h: crypto.high_24h,
+                        low24h: crypto.low_24h,
+                        priceChange24h: crypto.price_change_percentage_24h,
+                        lastUpdated: new Date(crypto.last_updated),
+                        dailySpeed: dailySpeed,
+                        dailyRange: dailyRange,
+                        volume24h: crypto.total_volume
+                    };
+                    
+                    // Track max volume
+                    if (crypto.total_volume > maxVolume) {
+                        maxVolume = crypto.total_volume;
+                    }
+                    
+                    // Store initial position
+                    previousPositions[symbol] = dailySpeed;
+                });
+
+                // Render the dashboard
+                renderDashboard();
+                
+                // Update last updated time
+                updateLastUpdated();
+                
+                // Render speed rankings
+                updateSpeedRankings();
+                
+                // Try to connect to Binance WebSocket as primary source for real-time updates
+                setupWebSocket();
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('crypto-container').innerHTML = `
+                    <div class="glass-card p-8 text-center col-span-full">
+                        <i class="fas fa-exclamation-triangle text-red-500 text-4xl mb-4"></i>
+                        <h3 class="text-xl font-bold ranking-header mb-2">Failed to Load Data</h3>
+                        <p class="subheader-text">Please check your internet connection and try refreshing the page.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Set up WebSocket connection to Binance
+        function setupWebSocket() {
+            // Create WebSocket connections for each cryptocurrency
+            cryptocurrencies.forEach(crypto => {
+                const symbol = crypto.symbol.toUpperCase() + 'USDT';
+                const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@ticker`);
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    const symbol = data.s.replace('USDT', '').toLowerCase();
+                    const newPrice = parseFloat(data.c);
+                    const now = new Date();
+                    const newVolume = parseFloat(data.q);
+                    
+                    if (cryptoData[symbol]) {
+                        // Store previous position before updating
+                        const previousPosition = previousPositions[symbol] || 0;
+                        
+                        // Update current price
+                        cryptoData[symbol].currentPrice = newPrice;
+                        
+                        // Update high/low if needed
+                        const currentHigh = parseFloat(data.h);
+                        const currentLow = parseFloat(data.l);
+                        
+                        if (currentHigh > cryptoData[symbol].high24h) {
+                            cryptoData[symbol].high24h = currentHigh;
+                            cryptoData[symbol].dailyRange = currentHigh - cryptoData[symbol].low24h;
+                        }
+                        
+                        if (currentLow < cryptoData[symbol].low24h) {
+                            cryptoData[symbol].low24h = currentLow;
+                            cryptoData[symbol].dailyRange = cryptoData[symbol].high24h - currentLow;
+                        }
+                        
+                        // Update volume
+                        cryptoData[symbol].volume24h = newVolume;
+                        if (newVolume > maxVolume) {
+                            maxVolume = newVolume;
+                        }
+                        
+                        // Calculate daily speed (percentage of daily range achieved)
+                        const positionFromLow = newPrice - cryptoData[symbol].low24h;
+                        const newDailySpeed = positionFromLow / cryptoData[symbol].dailyRange * 100;
+                        cryptoData[symbol].dailySpeed = newDailySpeed;
+                        
+                        // Calculate movement speed (change in position over time)
+                        const timeDiff = (now - cryptoData[symbol].lastUpdated) / 1000; // in seconds
+                        const positionDiff = newDailySpeed - previousPosition;
+                        const movementSpeed = timeDiff > 0 ? (positionDiff / timeDiff) : 0; // % per second
+                        
+                        // Update speed history
+                        if (!speedHistory[symbol]) {
+                            speedHistory[symbol] = {
+                                timestamps: [],
+                                speeds: [],
+                                currentSpeed: 0
+                            };
+                        }
+                        
+                        speedHistory[symbol].timestamps.push(now);
+                        speedHistory[symbol].speeds.push(newDailySpeed);
+                        speedHistory[symbol].currentSpeed = movementSpeed;
+                        
+                        // Keep only the last 10 data points
+                        if (speedHistory[symbol].timestamps.length > 10) {
+                            speedHistory[symbol].timestamps.shift();
+                            speedHistory[symbol].speeds.shift();
+                        }
+                        
+                        // Update last updated time
+                        cryptoData[symbol].lastUpdated = now;
+                        
+                        // Store current position for next calculation
+                        previousPositions[symbol] = newDailySpeed;
+                        
+                        // Update the specific crypto card
+                        updateCryptoCard(symbol);
+                        updateLastUpdated();
+                        
+                        // Update speed rankings
+                        updateSpeedRankings();
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    console.error(`WebSocket error for ${symbol}:`, error);
+                    // Fallback to API polling if WebSocket fails
+                    if (!window.apiPollingInterval) {
+                        window.apiPollingInterval = setInterval(fallbackApiPolling, 30000); // Poll every 30 seconds
+                    }
+                };
+            });
+        }
+
+        // Fallback API polling if WebSocket fails
+        async function fallbackApiPolling() {
+            try {
+                const response = await axios.get(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${cryptocurrencies.map(c => c.id).join(',')}&price_change_percentage=24h`);
+                
+                response.data.forEach(crypto => {
+                    const symbol = crypto.symbol.toLowerCase();
+                    const now = new Date();
+                    
+                    if (cryptoData[symbol]) {
+                        // Store previous position before updating
+                        const previousPosition = previousPositions[symbol] || 0;
+                        
+                        const newPrice = crypto.current_price;
+                        const dailyRange = crypto.high_24h - crypto.low_24h;
+                        const positionFromLow = newPrice - crypto.low_24h;
+                        const newDailySpeed = positionFromLow / dailyRange * 100;
+                        const newVolume = crypto.total_volume;
+                        
+                        // Update max volume if needed
+                        if (newVolume > maxVolume) {
+                            maxVolume = newVolume;
+                        }
+                        
+                        // Calculate movement speed (change in position over time)
+                        const timeDiff = (now - cryptoData[symbol].lastUpdated) / 1000; // in seconds
+                        const positionDiff = newDailySpeed - previousPosition;
+                        const movementSpeed = timeDiff > 0 ? (positionDiff / timeDiff) : 0; // % per second
+                        
+                        // Update speed history
+                        if (!speedHistory[symbol]) {
+                            speedHistory[symbol] = {
+                                timestamps: [],
+                                speeds: [],
+                                currentSpeed: 0
+                            };
+                        }
+                        
+                        speedHistory[symbol].timestamps.push(now);
+                        speedHistory[symbol].speeds.push(newDailySpeed);
+                        speedHistory[symbol].currentSpeed = movementSpeed;
+                        
+                        // Keep only the last 10 data points
+                        if (speedHistory[symbol].timestamps.length > 10) {
+                            speedHistory[symbol].timestamps.shift();
+                            speedHistory[symbol].speeds.shift();
+                        }
+                        
+                        // Update crypto data
+                        cryptoData[symbol].currentPrice = newPrice;
+                        cryptoData[symbol].high24h = crypto.high_24h;
+                        cryptoData[symbol].low24h = crypto.low_24h;
+                        cryptoData[symbol].priceChange24h = crypto.price_change_percentage_24h;
+                        cryptoData[symbol].lastUpdated = now;
+                        cryptoData[symbol].dailySpeed = newDailySpeed;
+                        cryptoData[symbol].dailyRange = dailyRange;
+                        cryptoData[symbol].volume24h = newVolume;
+                        
+                        // Store current position for next calculation
+                        previousPositions[symbol] = newDailySpeed;
+                        
+                        updateCryptoCard(symbol);
+                    }
+                });
+                
+                updateLastUpdated();
+                updateSpeedRankings();
+            } catch (error) {
+                console.error('Error in API polling:', error);
+            }
+        }
+
+        // Render the entire dashboard
+        function renderDashboard() {
+            const container = document.getElementById('crypto-container');
+            container.innerHTML = '';
+            
+            cryptocurrencies.forEach(crypto => {
+                const symbol = crypto.symbol.toLowerCase();
+                if (cryptoData[symbol]) {
+                    container.appendChild(createCryptoCard(symbol));
+                }
+            });
+        }
+
+        // Create thermometer markers
+        function createThermometerMarkers(high, low, current, isVolume = false, maxVol = 0) {
+            const markers = [];
+            const steps = 5;
+            
+            for (let i = 0; i < steps; i++) {
+                let value;
+                let position = (i / (steps - 1)) * 100;
+                
+                if (isVolume) {
+                    value = maxVol * (1 - i / (steps - 1));
+                    markers.push({
+                        position: position,
+                        value: abbreviateNumber(value),
+                        isMain: i === 0 || i === steps - 1
+                    });
+                } else {
+                    value = low + (high - low) * (1 - i / (steps - 1));
+                    markers.push({
+                        position: position,
+                        value: '$' + value.toFixed(4),
+                        isMain: i === 0 || i === steps - 1
+                    });
+                }
+            }
+            
+            return markers;
+        }
+
+        // Create a crypto card element
+        function createCryptoCard(symbol) {
+            const data = cryptoData[symbol];
+            const priceChangeClass = data.priceChange24h >= 0 ? 'price-up' : 'price-down';
+            const priceChangeSign = data.priceChange24h >= 0 ? '+' : '';
+            
+            // Calculate thermometer position
+            const position = Math.max(0, Math.min(100, ((data.currentPrice - data.low24h) / data.dailyRange) * 100));
+            
+            // Calculate volume percentage
+            const volumePercentage = Math.max(0, Math.min(100, (data.volume24h / maxVolume) * 100));
+            
+            // Determine speed class
+            const speedClass = getSpeedClass(data.dailySpeed);
+            
+            // Get movement speed
+            const movementSpeed = speedHistory[symbol]?.currentSpeed || 0;
+            const movementSpeedClass = getMovementSpeedClass(movementSpeed);
+            
+            // Create markers
+            const priceMarkers = createThermometerMarkers(data.high24h, data.low24h, data.currentPrice);
+            const volumeMarkers = createThermometerMarkers(0, 0, data.volume24h, true, maxVolume);
+            
+            const card = document.createElement('div');
+            card.className = 'glass-card p-6';
+            card.id = `card-${symbol}`;
+            
+            card.innerHTML = `
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center space-x-3">
+                        <div class="crypto-icon">
+                            ${symbol.charAt(0).toUpperCase()}${symbol.charAt(1)}
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold ranking-header">${data.name}</h3>
+                            <p class="text-sm subheader-text">${symbol.toUpperCase()}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-bold ranking-header">$${data.currentPrice.toFixed(4)}</div>
+                        <div class="text-sm font-semibold ${priceChangeClass}">
+                            <i class="fas fa-arrow-${data.priceChange24h >= 0 ? 'up' : 'down'} mr-1"></i>
+                            ${priceChangeSign}${data.priceChange24h.toFixed(2)}%
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="thermometer-container-wrapper">
+                    <div class="text-center">
+                        <h4 class="text-sm font-medium subheader-text mb-4">Price Range</h4>
+                        <div class="relative flex items-end">
+                            <div class="thermometer">
+                                <div class="mercury" style="height: ${position}%"></div>
+                                <div class="thermometer-markers">
+                                    ${priceMarkers.map(marker => `
+                                        <div class="thermometer-line" style="top: ${marker.position}%"></div>
+                                        <div class="thermometer-label" style="top: ${marker.position}%">${marker.value}</div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-xs subheader-text mt-2">
+                            24h: $${data.low24h.toFixed(4)} - $${data.high24h.toFixed(4)}
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <h4 class="text-sm font-medium subheader-text mb-4">Volume</h4>
+                        <div class="relative flex items-end">
+                            <div class="volume-thermometer">
+                                <div class="volume-mercury" style="height: ${volumePercentage}%"></div>
+                                <div class="thermometer-markers">
+                                    ${volumeMarkers.map(marker => `
+                                        <div class="thermometer-line" style="top: ${marker.position}%"></div>
+                                        <div class="thermometer-label" style="top: ${marker.position}%">${marker.value}</div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-xs subheader-text mt-2">
+                            24h Vol: $${abbreviateNumber(data.volume24h)}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="space-y-3 mt-6">
+                    <div class="speed-indicator ${speedClass}">
+                        <i class="fas fa-chart-line mr-2"></i>
+                        Daily Progress: ${formatDailySpeed(data.dailySpeed)}
+                    </div>
+                    <div class="speed-indicator ${movementSpeedClass}">
+                        <i class="fas fa-tachometer-alt mr-2"></i>
+                        Movement Speed: ${formatMovementSpeed(movementSpeed)}
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+
+        // Update a specific crypto card
+        function updateCryptoCard(symbol) {
+            const data = cryptoData[symbol];
+            const card = document.getElementById(`card-${symbol}`);
+            
+            if (card && data) {
+                const priceChangeClass = data.priceChange24h >= 0 ? 'price-up' : 'price-down';
+                const priceChangeSign = data.priceChange24h >= 0 ? '+' : '';
+                
+                // Calculate thermometer position
+                const position = Math.max(0, Math.min(100, ((data.currentPrice - data.low24h) / data.dailyRange) * 100));
+                
+                // Calculate volume percentage
+                const volumePercentage = Math.max(0, Math.min(100, (data.volume24h / maxVolume) * 100));
+                
+                // Determine speed class
+                const speedClass = getSpeedClass(data.dailySpeed);
+                
+                // Get movement speed
+                const movementSpeed = speedHistory[symbol]?.currentSpeed || 0;
+                const movementSpeedClass = getMovementSpeedClass(movementSpeed);
+                
+                // Create markers
+                const priceMarkers = createThermometerMarkers(data.high24h, data.low24h, data.currentPrice);
+                const volumeMarkers = createThermometerMarkers(0, 0, data.volume24h, true, maxVolume);
+                
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center space-x-3">
+                            <div class="crypto-icon">
+                                ${symbol.charAt(0).toUpperCase()}${symbol.charAt(1)}
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold ranking-header">${data.name}</h3>
+                                <p class="text-sm subheader-text">${symbol.toUpperCase()}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-2xl font-bold ranking-header">$${data.currentPrice.toFixed(4)}</div>
+                            <div class="text-sm font-semibold ${priceChangeClass}">
+                                <i class="fas fa-arrow-${data.priceChange24h >= 0 ? 'up' : 'down'} mr-1"></i>
+                                ${priceChangeSign}${data.priceChange24h.toFixed(2)}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="thermometer-container-wrapper">
+                        <div class="text-center">
+                            <h4 class="text-sm font-medium subheader-text mb-4">Price Range</h4>
+                            <div class="relative flex items-end">
+                                <div class="thermometer">
+                                    <div class="mercury" style="height: ${position}%"></div>
+                                    <div class="thermometer-markers">
+                                        ${priceMarkers.map(marker => `
+                                            <div class="thermometer-line" style="top: ${marker.position}%"></div>
+                                            <div class="thermometer-label" style="top: ${marker.position}%">${marker.value}</div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-xs subheader-text mt-2">
+                                24h: $${data.low24h.toFixed(4)} - $${data.high24h.toFixed(4)}
+                            </div>
+                        </div>
+                        
+                        <div class="text-center">
+                            <h4 class="text-sm font-medium subheader-text mb-4">Volume</h4>
+                            <div class="relative flex items-end">
+                                <div class="volume-thermometer">
+                                    <div class="volume-mercury" style="height: ${volumePercentage}%"></div>
+                                    <div class="thermometer-markers">
+                                        ${volumeMarkers.map(marker => `
+                                            <div class="thermometer-line" style="top: ${marker.position}%"></div>
+                                            <div class="thermometer-label" style="top: ${marker.position}%">${marker.value}</div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-xs subheader-text mt-2">
+                                24h Vol: $${abbreviateNumber(data.volume24h)}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3 mt-6">
+                        <div class="speed-indicator ${speedClass}">
+                            <i class="fas fa-chart-line mr-2"></i>
+                            Daily Progress: ${formatDailySpeed(data.dailySpeed)}
+                        </div>
+                        <div class="speed-indicator ${movementSpeedClass}">
+                            <i class="fas fa-tachometer-alt mr-2"></i>
+                            Movement Speed: ${formatMovementSpeed(movementSpeed)}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Get speed class based on daily speed value
+        function getSpeedClass(dailySpeed) {
+            // Normalize to -100 to 100 scale where 0 is at daily low
+            const normalizedSpeed = dailySpeed - 50; // Center at 50% (middle of range)
+            
+            if (normalizedSpeed > 30) return 'speed-fast-up';
+            if (normalizedSpeed > 10) return 'speed-medium-up';
+            if (normalizedSpeed < -30) return 'speed-fast-down';
+            if (normalizedSpeed < -10) return 'speed-medium-down';
+            return 'speed-slow';
+        }
+
+        // Get movement speed class
+        function getMovementSpeedClass(speed) {
+            const absSpeed = Math.abs(speed);
+            
+            if (speed > 0.5) return 'speed-fast-up';
+            if (speed > 0.2) return 'speed-medium-up';
+            if (speed < -0.5) return 'speed-fast-down';
+            if (speed < -0.2) return 'speed-medium-down';
+            return 'speed-slow';
+        }
+
+        // Format daily speed for display
+        function formatDailySpeed(dailySpeed) {
+            const normalizedSpeed = dailySpeed - 50; // Center at 50% (middle of range)
+            
+            if (normalizedSpeed > 0) {
+                return `↑ ${dailySpeed.toFixed(1)}% of range`;
+            } else if (normalizedSpeed < 0) {
+                return `↓ ${dailySpeed.toFixed(1)}% of range`;
+            }
+            return `→ ${dailySpeed.toFixed(1)}% of range`;
+        }
+
+        // Format movement speed for display
+        function formatMovementSpeed(speed) {
+            if (speed > 0) {
+                return `↑ ${speed.toFixed(3)}%/sec`;
+            } else if (speed < 0) {
+                return `↓ ${Math.abs(speed).toFixed(3)}%/sec`;
+            }
+            return `→ ${speed.toFixed(3)}%/sec`;
+        }
+
+        // Abbreviate large numbers
+        function abbreviateNumber(num) {
+            if (num >= 1000000000) {
+                return (num / 1000000000).toFixed(2) + 'B';
+            }
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(2) + 'M';
+            }
+            if (num >= 1000) {
+                return (num / 1000).toFixed(2) + 'K';
+            }
+            return num.toFixed(2);
+        }
+
+        // Update speed rankings
+        function updateSpeedRankings() {
+            // Create arrays of cryptos with their daily speeds
+            const cryptoDailySpeeds = cryptocurrencies.map(crypto => {
+                const symbol = crypto.symbol.toLowerCase();
+                return {
+                    symbol,
+                    name: cryptoData[symbol]?.name || crypto.name,
+                    dailySpeed: cryptoData[symbol]?.dailySpeed || 0,
+                    normalizedSpeed: (cryptoData[symbol]?.dailySpeed || 50) - 50, // Center at 0
+                    movementSpeed: speedHistory[symbol]?.currentSpeed || 0,
+                    volume: cryptoData[symbol]?.volume24h || 0,
+                    priceChange: cryptoData[symbol]?.priceChange24h || 0
+                };
+            }).filter(item => cryptoData[item.symbol]);
+            
+            // Sort by normalized speed (descending)
+            const fastestUp = [...cryptoDailySpeeds].sort((a, b) => b.priceChange - a.priceChange);
+            // Sort by normalized speed (ascending)
+            const fastestDown = [...cryptoDailySpeeds].sort((a, b) => a.priceChange - b.priceChange);
+            // Sort by volume (descending)
+            const highestVolume = [...cryptoDailySpeeds].sort((a, b) => b.volume - a.volume);
+            
+            // Update fastest up list
+            const fastestUpList = document.getElementById('fastest-up');
+            fastestUpList.innerHTML = '';
+            fastestUp.slice(0, 5).forEach((crypto, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between py-2 border-b border-gray-200 last:border-b-0 ranking-item';
+                const changeClass = crypto.priceChange >= 0 ? 'text-green-500' : 'text-red-500';
+                const changeIcon = crypto.priceChange >= 0 ? 'fa-arrow-up' : 'fa-arrow-down';
+                const changeSign = crypto.priceChange >= 0 ? '+' : '';
+                li.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <span class="text-gray-500 font-mono text-sm">${index + 1}.</span>
+                        <span class="ranking-item">${crypto.name}</span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        <i class="fas ${changeIcon} ${changeClass} text-xs"></i>
+                        <span class="font-bold ${changeClass}">${changeSign}${crypto.priceChange.toFixed(2)}%</span>
+                    </div>
+                `;
+                fastestUpList.appendChild(li);
+            });
+            
+            // Update fastest down list
+            const fastestDownList = document.getElementById('fastest-down');
+            fastestDownList.innerHTML = '';
+            fastestDown.slice(0, 5).forEach((crypto, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between py-2 border-b border-gray-200 last:border-b-0 ranking-item';
+                const changeClass = crypto.priceChange >= 0 ? 'text-green-500' : 'text-red-500';
+                const changeIcon = crypto.priceChange >= 0 ? 'fa-arrow-up' : 'fa-arrow-down';
+                const changeSign = crypto.priceChange >= 0 ? '+' : '';
+                li.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <span class="text-gray-500 font-mono text-sm">${index + 1}.</span>
+                        <span class="ranking-item">${crypto.name}</span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        <i class="fas ${changeIcon} ${changeClass} text-xs"></i>
+                        <span class="font-bold ${changeClass}">${changeSign}${crypto.priceChange.toFixed(2)}%</span>
+                    </div>
+                `;
+                fastestDownList.appendChild(li);
+            });
+            
+            // Update highest volume list
+            const highestVolumeList = document.getElementById('highest-volume');
+            highestVolumeList.innerHTML = '';
+            highestVolume.slice(0, 5).forEach((crypto, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between py-2 border-b border-gray-200 last:border-b-0 ranking-item';
+                li.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <span class="text-gray-500 font-mono text-sm">${index + 1}.</span>
+                        <span class="ranking-item">${crypto.name}</span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        <i class="fas fa-chart-bar text-purple-500 text-xs"></i>
+                        <span class="font-bold text-purple-500">$${abbreviateNumber(crypto.volume)}</span>
+                    </div>
+                `;
+                highestVolumeList.appendChild(li);
+            });
+        }
+
+        // Update the last updated time
+        function updateLastUpdated() {
+            const now = new Date();
+            document.getElementById('last-updated').textContent = `Last updated: ${now.toLocaleTimeString()}`;
+        }
+
+        // Toggle night mode
+        function toggleNightMode() {
+            document.body.classList.toggle('night-mode');
+            const themeIcon = document.getElementById('themeIcon');
+            if (document.body.classList.contains('night-mode')) {
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+                localStorage.setItem('theme', 'night');
+            } else {
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+                localStorage.setItem('theme', 'light');
+            }
+        }
+
+        // Initialize the dashboard when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            // Check for saved theme preference
+            if (localStorage.getItem('theme') === 'night') {
+                document.body.classList.add('night-mode');
+                document.getElementById('themeIcon').classList.remove('fa-moon');
+                document.getElementById('themeIcon').classList.add('fa-sun');
+            }
+
+            // Set up theme toggle
+            document.getElementById('themeToggle').addEventListener('click', toggleNightMode);
+
+            // Show loading state
+            document.getElementById('crypto-container').innerHTML = `
+                <div class="glass-card p-12 text-center col-span-full">
+                    <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-purple-500 mx-auto mb-4"></div>
+                    <h3 class="text-xl font-bold ranking-header mb-2">Loading Crypto Data</h3>
+                    <p class="subheader-text">Connecting to real-time cryptocurrency feeds...</p>
+                </div>
+            `;
+            
+            initDashboard();
+        });
+    </script>
+</body>
+</html>
